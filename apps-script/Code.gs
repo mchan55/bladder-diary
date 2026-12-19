@@ -9,8 +9,8 @@
  * not matter. Header matching ignores case, spaces and punctuation.
  */
 
-// Name of the tab to write to. Leave empty to use the first tab.
-var SHEET_NAME = '';
+// Name of the tab to write to. Set to '' to use the first tab.
+var SHEET_NAME = 'Bladder Diary';
 
 // Header text expected in row 1 (normalized before matching).
 var HEADERS = {

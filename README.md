@@ -23,7 +23,7 @@ Row 1 must contain these headers. The order doesn't matter, and matching ignores
 
 1. Open the spreadsheet and go to **Extensions → Apps Script**.
 2. Add a new script file (**+ → Script**, name it `Diary`) and paste in [`apps-script/Code.gs`](apps-script/Code.gs) from this repo. Leave your existing timestamp trigger code as it is. A project can define `doGet` and `doPost` only once, so check that your existing code does not already define them.
-3. If the diary isn't the first tab, set `SHEET_NAME` at the top of the file to the tab's name.
+3. The script writes to the tab named `Bladder Diary`. If your tab has a different name, change `SHEET_NAME` at the top of the file.
 4. Click **Save**.
 
 ### 2. Set the token
