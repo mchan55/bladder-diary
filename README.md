@@ -53,7 +53,7 @@ The URL and token are stored only in that browser's local storage, not in this r
 
 ## Using it
 
-- **Void:** tap a volume (50–300 ml), optionally an urgency (1–3), then **Submit**.
+- **Void:** tap a volume (50–500 ml, 25 ml steps), optionally an urgency (1–3), then **Submit**.
 - **Drink:** choose Coffee w/ cream, Water or Other beverage (you can name it), then a volume preset (50–500 ml) or type an amount, then **Submit**.
 - **Bed/Wake:** tap Bed or Wake, then **Submit**.
 - **Note:** a row with only Notes/Medications filled in.
