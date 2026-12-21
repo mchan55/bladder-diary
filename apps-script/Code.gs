@@ -9,25 +9,49 @@
  * not matter. Header matching ignores case, spaces and punctuation.
  */
 
-// Name of the tab to write to. Set to '' to use the first tab.
-var SHEET_NAME = 'Bladder Diary';
-
-// Header text expected in row 1 (normalized before matching).
-var HEADERS = {
-  date: 'Date',
-  void: 'Void (ml)',
-  urgency: 'Urgency (1-3)',
-  drink: 'Drink',
-  vol: 'Vol (ml)',
-  bedwake: 'Bed/Wake?',
-  notes: 'Notes/Medications'
+// One entry per tab the app writes to. `name` is the tab name; `fields`
+// maps request keys to the header text in row 1 and the value type.
+var SHEETS = {
+  diary: {
+    name: 'Bladder Diary',
+    fields: {
+      void:    { header: 'Void (ml)',         type: 'num' },
+      urgency: { header: 'Urgency (1-3)',     type: 'num' },
+      drink:   { header: 'Drink',             type: 'str' },
+      vol:     { header: 'Vol (ml)',          type: 'num' },
+      bedwake: { header: 'Bed/Wake?',         type: 'str' },
+      notes:   { header: 'Notes/Medications', type: 'str' }
+    }
+  },
+  stats: {
+    name: 'Stats',
+    fields: {
+      weight:  { header: 'Weight',  type: 'num' },
+      hips:    { header: 'Hips',    type: 'num' },
+      waist:   { header: 'Waist',   type: 'num' },
+      ketosis: { header: 'Ketosis', type: 'num' },
+      glu:     { header: 'Glu',     type: 'num' },
+      notes:   { header: 'Notes',   type: 'str' }
+    }
+  }
 };
+
+// Header of the timestamp column on every tab.
+var DATE_HEADER = 'Date';
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (!checkToken_(p.token)) return json_({ ok: false, error: 'Unauthorized' });
-  var sheet = getSheet_();
-  return json_({ ok: true, sheet: sheet.getName(), lastRow: lastDataRow_(sheet, columnMap_(sheet)) });
+  var tabs = {};
+  Object.keys(SHEETS).forEach(function (key) {
+    try {
+      var t = getTab_(key);
+      tabs[key] = { name: t.sheet.getName(), lastRow: lastDataRow_(t.sheet, t.cols) };
+    } catch (err) {
+      tabs[key] = { error: String(err && err.message || err) };
+    }
+  });
+  return json_({ ok: true, tabs: tabs });
 }
 
 function doPost(e) {
@@ -52,8 +76,9 @@ function doPost(e) {
 }
 
 function append_(body) {
-  var sheet = getSheet_();
-  var cols = columnMap_(sheet);
+  var key = body.sheet || 'diary';
+  var t = getTab_(key);
+  var sheet = t.sheet, cols = t.cols;
   var last = lastDataRow_(sheet, cols);
   var ts = body.ts ? new Date(Number(body.ts)) : new Date();
 
@@ -66,27 +91,20 @@ function append_(body) {
     }
   }
   var row = last + 1;
-
-  var values = {
-    date: ts,
-    void: num_(body.void),
-    urgency: num_(body.urgency),
-    drink: str_(body.drink),
-    vol: num_(body.vol),
-    bedwake: str_(body.bedwake),
-    notes: str_(body.notes)
-  };
+  var width = sheet.getLastColumn();
 
   // Copy formatting (date format, borders, etc.) from the row above.
   if (row > 2) {
-    sheet.getRange(row - 1, 1, 1, sheet.getLastColumn())
-      .copyTo(sheet.getRange(row, 1, 1, sheet.getLastColumn()), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    sheet.getRange(row - 1, 1, 1, width)
+      .copyTo(sheet.getRange(row, 1, 1, width), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
   }
 
-  Object.keys(values).forEach(function (k) {
-    if (values[k] !== '' && values[k] !== null && cols[k]) {
-      sheet.getRange(row, cols[k]).setValue(values[k]);
-    }
+  sheet.getRange(row, cols.date).setValue(ts);
+  var fields = SHEETS[key].fields;
+  Object.keys(fields).forEach(function (k) {
+    if (!cols[k]) return;
+    var v = fields[k].type === 'num' ? num_(body[k]) : str_(body[k]);
+    if (v !== '') sheet.getRange(row, cols[k]).setValue(v);
   });
 
   return { ok: true, row: row, ts: ts.getTime() };
@@ -95,11 +113,11 @@ function append_(body) {
 // Deletes the given row only if its Date cell still matches the timestamp
 // that was written, so a stale undo can never remove the wrong entry.
 function undo_(body) {
-  var sheet = getSheet_();
-  var cols = columnMap_(sheet);
+  var t = getTab_(body.sheet || 'diary');
+  var sheet = t.sheet;
   var row = Number(body.row);
   if (!row || row < 2 || row > sheet.getLastRow()) return { ok: false, error: 'Row not found' };
-  var cell = sheet.getRange(row, cols.date).getValue();
+  var cell = sheet.getRange(row, t.cols.date).getValue();
   if (!(cell instanceof Date) || Math.abs(cell.getTime() - Number(body.ts)) > 1000) {
     return { ok: false, error: 'Row no longer matches; not deleted' };
   }
@@ -107,25 +125,28 @@ function undo_(body) {
   return { ok: true, row: row };
 }
 
-function getSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = SHEET_NAME ? ss.getSheetByName(SHEET_NAME) : ss.getSheets()[0];
-  if (!sheet) throw new Error('Sheet "' + SHEET_NAME + '" not found');
-  return sheet;
+function getTab_(key) {
+  var cfg = SHEETS[key];
+  if (!cfg) throw new Error('Unknown sheet "' + key + '"');
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(cfg.name);
+  if (!sheet) throw new Error('Tab "' + cfg.name + '" not found');
+  return { sheet: sheet, cols: columnMap_(sheet, cfg) };
 }
 
 function norm_(s) {
   return String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function columnMap_(sheet) {
+function columnMap_(sheet, cfg) {
   var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(norm_);
   var map = {};
-  Object.keys(HEADERS).forEach(function (k) {
-    var idx = header.indexOf(norm_(HEADERS[k]));
+  var date = header.indexOf(norm_(DATE_HEADER));
+  if (date < 0) throw new Error('Header "' + DATE_HEADER + '" not found in row 1 of "' + cfg.name + '"');
+  map.date = date + 1;
+  Object.keys(cfg.fields).forEach(function (k) {
+    var idx = header.indexOf(norm_(cfg.fields[k].header));
     if (idx >= 0) map[k] = idx + 1;
   });
-  if (!map.date) throw new Error('Header "' + HEADERS.date + '" not found in row 1');
   return map;
 }
 

@@ -1,6 +1,6 @@
 'use strict';
 
-const LS = { cfg: 'bd.cfg', queue: 'bd.queue', recent: 'bd.recent' };
+const LS = { cfg: 'bd.cfg', queue: 'bd.queue', recent: 'bd.recent', statsLast: 'bd.statsLast' };
 const MAX_RECENT = 25;
 
 const $ = (s) => document.querySelector(s);
@@ -13,6 +13,73 @@ let recent = load(LS.recent, []);  // newest first, for display/undo
 let activeTab = 'void';
 const sel = { void: null, urgency: null, drink: null, vol: null, bedwake: null };
 let flushing = false;
+
+/* ---------- Stats definitions ---------- */
+const FRAC8 = ['', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'];
+const fmtInches = (v) => {
+  const whole = Math.floor(v + 1e-9);
+  const f = FRAC8[Math.round((v - whole) * 8)];
+  return whole + (f ? '-' + f : '') + '"';
+};
+const STATS = [
+  { key: 'weight',  label: 'Weight',  min: 100, max: 200, step: 0.1,   def: 150, fmt: (v) => v.toFixed(1) + ' lb' },
+  { key: 'hips',    label: 'Hips',    min: 20,  max: 40,  step: 0.125, def: 30,  fmt: fmtInches },
+  { key: 'waist',   label: 'Waist',   min: 20,  max: 40,  step: 0.125, def: 30,  fmt: fmtInches },
+  { key: 'ketosis', label: 'Ketosis', min: 0,   max: 40,  step: 0.1,   def: 5,   fmt: (v) => v.toFixed(1) + ' ppm' },
+  { key: 'glu',     label: 'Glucose', min: 40,  max: 400, step: 1,     def: 100, fmt: (v) => v + ' mg/dL' },
+];
+// Values are tracked as integer indexes into each range to avoid float drift.
+STATS.forEach((d) => { d.count = Math.round((d.max - d.min) / d.step) + 1; });
+const statValue = (d, i) => Math.round((d.min + i * d.step) * 1000) / 1000;
+const statIndex = (d, v) => Math.min(d.count - 1, Math.max(0, Math.round((v - d.min) / d.step)));
+let statsLast = load(LS.statsLast, {});
+const statSel = {}; // key -> index, or null when "not recorded"
+STATS.forEach((d) => (statSel[d.key] = null));
+
+const statList = document.getElementById('statList');
+STATS.forEach((d) => {
+  const row = document.createElement('div');
+  row.className = 'stat';
+  row.dataset.key = d.key;
+  row.innerHTML = `
+    <div class="stat-head"><span class="stat-label">${d.label}</span><span class="stat-last"></span></div>
+    <button type="button" class="stat-off">Not recorded – tap to record</button>
+    <div class="stat-on hidden">
+      <button type="button" class="nudge" data-dir="-1" aria-label="Decrease ${d.label}">−</button>
+      <select aria-label="${d.label}"></select>
+      <button type="button" class="nudge" data-dir="1" aria-label="Increase ${d.label}">+</button>
+      <button type="button" class="clear" aria-label="Clear ${d.label}">×</button>
+    </div>`;
+  const select = row.querySelector('select');
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < d.count; i++) frag.appendChild(new Option(d.fmt(statValue(d, i)), i));
+  select.appendChild(frag);
+
+  row.querySelector('.stat-off').addEventListener('click', () => {
+    statSel[d.key] = statIndex(d, statsLast[d.key] ?? d.def);
+    paint();
+  });
+  select.addEventListener('change', () => { statSel[d.key] = Number(select.value); paint(); });
+  row.querySelectorAll('.nudge').forEach((b) => {
+    b.addEventListener('click', () => {
+      statSel[d.key] = Math.min(d.count - 1, Math.max(0, statSel[d.key] + Number(b.dataset.dir)));
+      paint();
+    });
+  });
+  row.querySelector('.clear').addEventListener('click', () => { statSel[d.key] = null; paint(); });
+  statList.appendChild(row);
+});
+
+function paintStats() {
+  STATS.forEach((d) => {
+    const row = statList.querySelector(`[data-key="${d.key}"]`);
+    const on = statSel[d.key] !== null;
+    row.querySelector('.stat-off').classList.toggle('hidden', on);
+    row.querySelector('.stat-on').classList.toggle('hidden', !on);
+    row.querySelector('.stat-last').textContent = statsLast[d.key] != null ? 'last: ' + d.fmt(statsLast[d.key]) : '';
+    if (on) row.querySelector('select').value = String(statSel[d.key]);
+  });
+}
 
 /* ---------- Option buttons ---------- */
 document.querySelectorAll('.grid[data-field]').forEach((grid) => {
@@ -44,6 +111,7 @@ function paint() {
     const v = sel[grid.dataset.field];
     grid.querySelectorAll('button').forEach((b) => b.classList.toggle('selected', b.dataset.value === v));
   });
+  paintStats();
   $('#submitBtn').disabled = !buildEntry();
 }
 
@@ -53,6 +121,9 @@ document.querySelectorAll('.tabs button').forEach((t) => {
     activeTab = t.dataset.tab;
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b === t));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + activeTab));
+    const stats = activeTab === 'stats';
+    $('#notesLabel').textContent = stats ? 'Notes' : 'Notes/Medications';
+    $('#notes').placeholder = stats ? 'e.g. after breakfast' : 'e.g. tamsulosin 0.4 mg, leaked, etc.';
     paint();
   });
 });
@@ -89,7 +160,7 @@ function entryTime() {
 /* ---------- Build / submit ---------- */
 function buildEntry() {
   const notes = $('#notes').value.trim();
-  const e = { notes };
+  const e = { sheet: activeTab === 'stats' ? 'stats' : 'diary', notes };
   switch (activeTab) {
     case 'void':
       if (!sel.void) return null;
@@ -108,6 +179,14 @@ function buildEntry() {
       if (!sel.bedwake) return null;
       e.bedwake = sel.bedwake;
       break;
+    case 'stats': {
+      let any = false;
+      STATS.forEach((d) => {
+        if (statSel[d.key] !== null) { e[d.key] = statValue(d, statSel[d.key]); any = true; }
+      });
+      if (!any && !notes) return null;
+      break;
+    }
     case 'note':
       if (!notes) return null;
       break;
@@ -120,6 +199,7 @@ function describe(e) {
   if (e.void) parts.push(`Void ${e.void} ml` + (e.urgency ? ` · U${e.urgency}` : ''));
   if (e.drink) parts.push(`${e.drink} ${e.vol} ml`);
   if (e.bedwake) parts.push(e.bedwake);
+  STATS.forEach((d) => { if (e.sheet === 'stats' && e[d.key] != null) parts.push(d.label + ' ' + d.fmt(e[d.key])); });
   if (e.notes) parts.push(e.notes);
   return parts.join(' · ');
 }
@@ -130,6 +210,10 @@ $('#submitBtn').addEventListener('click', () => {
   if (!cfg.url || !cfg.token) { openSettings(); toast('Configure the sheet connection first', 'err'); return; }
   e.ts = entryTime();
   e.id = e.ts + '-' + Math.random().toString(36).slice(2, 8);
+  if (e.sheet === 'stats') {
+    STATS.forEach((d) => { if (e[d.key] != null) statsLast[d.key] = e[d.key]; });
+    save(LS.statsLast, statsLast);
+  }
   queue.push(e);
   save(LS.queue, queue);
   recent.unshift({ ...e, status: 'pending' });
@@ -142,6 +226,7 @@ $('#submitBtn').addEventListener('click', () => {
 
 function clearForm() {
   Object.keys(sel).forEach((k) => (sel[k] = null));
+  Object.keys(statSel).forEach((k) => (statSel[k] = null));
   $('#notes').value = '';
   $('#volCustom').value = '';
   $('#drinkOther').value = '';
@@ -164,6 +249,20 @@ async function post(payload) {
   return data;
 }
 
+// An older deployed script ignores `sheet` and would write Stats entries into
+// the diary tab, so confirm the script supports the Stats tab before sending one.
+let statsSupported = false;
+async function ensureStatsSupported() {
+  if (statsSupported) return;
+  const res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(cfg.token));
+  const data = await res.json();
+  if (!data.ok) throw Object.assign(new Error(data.error || 'Script error'), { fatal: true });
+  const st = data.tabs && data.tabs.stats;
+  if (!st) throw Object.assign(new Error('Apps Script is out of date: paste the latest Code.gs and deploy a new version'), { fatal: true });
+  if (st.error) throw Object.assign(new Error(st.error), { fatal: true });
+  statsSupported = true;
+}
+
 async function flush() {
   if (flushing || !queue.length || !cfg.url) return;
   flushing = true;
@@ -173,6 +272,7 @@ async function flush() {
       const { id, ...payload } = e;
       let data;
       try {
+        if (payload.sheet === 'stats') await ensureStatsSupported();
         data = await post({ action: 'append', ...payload });
       } catch (err) {
         toast(err.fatal ? 'Sheet error: ' + err.message : 'Offline – saved, will retry', 'err');
@@ -201,13 +301,14 @@ async function undo(id) {
   } else {
     if (!confirm(`Delete row ${r.row} from the sheet?\n\n${describe(r)}`)) return;
     try {
-      await post({ action: 'undo', row: r.row, ts: r.ts });
+      await post({ action: 'undo', sheet: r.sheet || 'diary', row: r.row, ts: r.ts });
     } catch (err) {
       toast('Undo failed: ' + err.message, 'err');
       return;
     }
     // Rows below the deleted one shift up.
-    recent.forEach((x) => { if (x.row && x.row > r.row) x.row--; });
+    const tab = r.sheet || 'diary';
+    recent.forEach((x) => { if ((x.sheet || 'diary') === tab && x.row && x.row > r.row) x.row--; });
   }
   recent = recent.filter((x) => x.id !== id);
   save(LS.recent, recent);
@@ -262,9 +363,15 @@ $('#cfgTest').addEventListener('click', async () => {
   try {
     const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token));
     const data = await res.json();
-    $('#cfgStatus').textContent = data.ok
-      ? `Connected to tab "${data.sheet}". Last data row: ${data.lastRow}.`
-      : 'Error: ' + data.error;
+    if (!data.ok) {
+      $('#cfgStatus').textContent = 'Error: ' + data.error;
+    } else if (!data.tabs) {
+      $('#cfgStatus').textContent = 'Connected, but the script is out of date. Paste the latest Code.gs and deploy a new version.';
+    } else {
+      $('#cfgStatus').textContent = Object.values(data.tabs)
+        .map((t) => (t.error ? 'Error: ' + t.error : `"${t.name}": last data row ${t.lastRow}`))
+        .join(' · ');
+    }
   } catch (err) {
     $('#cfgStatus').textContent = 'Failed: ' + err.message + ' (check URL and that the deployment allows "Anyone")';
   }

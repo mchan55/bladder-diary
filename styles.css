@@ -43,12 +43,12 @@ h2 { font-size: 0.95rem; font-weight: 600; color: var(--muted); margin: 16px 0 8
 .icon-btn { background: none; border: 0; font-size: 1.6rem; color: var(--muted); padding: 4px 8px; }
 
 .tabs {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
   padding: 8px 16px; position: sticky; top: 0; background: var(--bg); z-index: 2;
 }
 .tabs button {
-  padding: 12px 4px; border-radius: var(--radius); border: 1px solid var(--border);
-  background: var(--card); color: var(--text); font-size: 1rem; font-weight: 600;
+  padding: 12px 2px; border-radius: var(--radius); border: 1px solid var(--border);
+  background: var(--card); color: var(--text); font-size: .85rem; font-weight: 600;
 }
 .tabs button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 
@@ -117,3 +117,20 @@ dialog label { display: block; margin-top: 12px; font-size: .95rem; color: var(-
 .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .dlg-actions button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 1rem; }
 .dlg-actions .primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+/* Stats */
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
+.stat-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.stat-label { font-weight: 600; }
+.stat-last { color: var(--muted); font-size: .85rem; }
+.stat-off { width: 100%; padding: 12px; border-radius: 10px; border: 1px dashed var(--border); background: none; color: var(--muted); font-size: 1rem; }
+.stat-on { display: flex; gap: 6px; align-items: stretch; }
+.stat-on select {
+  flex: 1; min-width: 0; padding: 10px; font-size: 1.2rem; font-weight: 700; text-align: center; text-align-last: center;
+  border-radius: 10px; border: 1px solid var(--accent); background: var(--bg); color: var(--text);
+  -webkit-appearance: none; appearance: none;
+}
+.stat-on .nudge, .stat-on .clear {
+  width: 48px; flex: none; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1.4rem;
+}
+.stat-on .clear { width: 40px; color: var(--muted); font-size: 1.2rem; }

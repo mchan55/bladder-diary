@@ -24,6 +24,7 @@
     <button role="tab" data-tab="void" class="active">Void</button>
     <button role="tab" data-tab="drink">Drink</button>
     <button role="tab" data-tab="bed">Bed/Wake</button>
+    <button role="tab" data-tab="stats">Stats</button>
     <button role="tab" data-tab="note">Note</button>
   </nav>
 
@@ -53,6 +54,12 @@
       <div class="grid grid-2 tall" data-field="bedwake" data-options="Bed|Wake"></div>
     </section>
 
+    <!-- STATS -->
+    <section id="tab-stats" class="panel">
+      <p class="hint">Tap a measurement to record it. Only recorded items are saved.</p>
+      <div id="statList"></div>
+    </section>
+
     <!-- NOTE ONLY -->
     <section id="tab-note" class="panel">
       <p class="hint">Log a note or medication on its own row.</p>
@@ -60,7 +67,7 @@
 
     <!-- Shared -->
     <section class="shared">
-      <h2>Notes/Medications <span class="opt">(optional)</span></h2>
+      <h2><span id="notesLabel">Notes/Medications</span> <span class="opt">(optional)</span></h2>
       <input id="notes" type="text" placeholder="e.g. tamsulosin 0.4 mg, leaked, etc." autocomplete="off">
 
       <div class="time-row">
