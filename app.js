@@ -10,7 +10,7 @@ const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 let cfg = load(LS.cfg, { url: '', token: '' });
 let queue = load(LS.queue, []);    // entries not yet confirmed by the sheet
 let recent = load(LS.recent, []);  // newest first, for display/undo
-let activeTab = 'void';
+let activeTab = 'stats';
 const sel = { void: null, urgency: null, drink: null, vol: null, bedwake: null };
 let flushing = false;
 
@@ -116,16 +116,18 @@ function paint() {
 }
 
 /* ---------- Tabs ---------- */
+const START_TAB = 'stats';
+function selectTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+  const stats = name === 'stats';
+  $('#notesLabel').textContent = stats ? 'Notes' : 'Notes/Medications';
+  $('#notes').placeholder = stats ? 'e.g. after breakfast' : 'e.g. tamsulosin 0.4 mg, leaked, etc.';
+  paint();
+}
 document.querySelectorAll('.tabs button').forEach((t) => {
-  t.addEventListener('click', () => {
-    activeTab = t.dataset.tab;
-    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b === t));
-    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + activeTab));
-    const stats = activeTab === 'stats';
-    $('#notesLabel').textContent = stats ? 'Notes' : 'Notes/Medications';
-    $('#notes').placeholder = stats ? 'e.g. after breakfast' : 'e.g. tamsulosin 0.4 mg, leaked, etc.';
-    paint();
-  });
+  t.addEventListener('click', () => selectTab(t.dataset.tab));
 });
 
 /* ---------- Time override ---------- */
@@ -391,6 +393,6 @@ function toast(msg, kind = '') {
 window.addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-paint();
+selectTab(START_TAB);
 renderRecent();
 if (!cfg.url || !cfg.token) openSettings(); else flush();

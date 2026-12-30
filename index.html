@@ -21,16 +21,16 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="void" class="active">Void</button>
+    <button role="tab" data-tab="void">Void</button>
     <button role="tab" data-tab="drink">Drink</button>
     <button role="tab" data-tab="bed">Bed/Wake</button>
-    <button role="tab" data-tab="stats">Stats</button>
+    <button role="tab" data-tab="stats" class="active">Stats</button>
     <button role="tab" data-tab="note">Note</button>
   </nav>
 
   <main>
     <!-- VOID -->
-    <section id="tab-void" class="panel active">
+    <section id="tab-void" class="panel">
       <h2>Void (ml)</h2>
       <div class="grid grid-4" data-field="void" data-options="50,75,100,125,150,175,200,225,250,275,300,325,350,375,400,425,450,475,500"></div>
       <h2>Urgency</h2>
@@ -55,7 +55,7 @@
     </section>
 
     <!-- STATS -->
-    <section id="tab-stats" class="panel">
+    <section id="tab-stats" class="panel active">
       <p class="hint">Tap a measurement to record it. Only recorded items are saved.</p>
       <div id="statList"></div>
     </section>

@@ -31,6 +31,9 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
 }
+/* Disable double-tap-to-zoom so quick repeated taps (e.g. on + / −) register
+   as taps. Pinch-to-zoom still works. */
+html, body, button, select, input, a { touch-action: manipulation; }
 
 header {
   display: flex; align-items: center; justify-content: space-between;
