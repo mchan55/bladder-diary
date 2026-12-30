@@ -350,7 +350,15 @@ function openSettings() {
   $('#cfgUrl').value = cfg.url;
   $('#cfgToken').value = cfg.token;
   $('#cfgStatus').textContent = '';
+  showVersion();
   $('#settings').showModal();
+}
+
+// The installed version is the name of the service worker's cache (VERSION in sw.js).
+async function showVersion() {
+  let v = '';
+  try { v = (await caches.keys()).filter((k) => k.startsWith('bd-')).sort().pop() || ''; } catch {}
+  $('#appVersion').textContent = 'App version: ' + (v || 'not installed yet');
 }
 $('#settingsBtn').addEventListener('click', openSettings);
 $('#cfgSave').addEventListener('click', () => {

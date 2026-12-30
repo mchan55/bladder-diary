@@ -1,5 +1,5 @@
 // Bump VERSION whenever app files change so installed copies update.
-const VERSION = 'bd-v4';
+const VERSION = 'bd-v5';
 const ASSETS = [
   './',
   'index.html',
